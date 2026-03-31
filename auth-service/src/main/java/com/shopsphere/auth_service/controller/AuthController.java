@@ -1,5 +1,6 @@
 package com.shopsphere.auth_service.controller;
 
+import com.shopsphere.auth_service.dto.AuthResponse;
 import com.shopsphere.auth_service.dto.LoginRequest;
 import com.shopsphere.auth_service.model.User;
 import com.shopsphere.auth_service.service.AuthService;
@@ -25,8 +26,11 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<String> loginUser(@RequestBody LoginRequest loginRequest) {
-        authService.loginUser(loginRequest);
-        return ResponseEntity.ok("Login Successful");
+    public ResponseEntity<AuthResponse> loginUser(@RequestBody LoginRequest loginRequest) {
+        // Get the token string from the service
+        String token = authService.loginUser(loginRequest);
+
+        // Wrap it in our DTO so it looks like { "token": "eyJhbG..." } in Postman
+        return ResponseEntity.ok(new AuthResponse(token));
     }
 }
