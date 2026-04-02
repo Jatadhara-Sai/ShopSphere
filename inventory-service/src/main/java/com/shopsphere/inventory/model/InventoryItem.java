@@ -1,28 +1,21 @@
 package com.shopsphere.inventory.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+@Entity
+@Table(name = "inventory")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@Entity
-@Table(name = "inventory")
 public class InventoryItem {
-
 	@Id
-	@Column(name = "ProductID")
 	private String productId;
-
-	@Column(name = "StockLevel")
 	private Integer stockLevel;
-
-	@Column(name = "SupplierID")
 	private String supplierId;
-
-	@Column(name = "ReorderThreshold")
 	private Integer reorderThreshold;
-
 }
