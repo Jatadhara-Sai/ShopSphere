@@ -1,22 +1,24 @@
 package com.shopsphere.inventory.controller;
 
 import com.shopsphere.inventory.service.InventoryService;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/inventory")
+@Slf4j
+@RequiredArgsConstructor
 public class InventoryController {
 
-    @Autowired
-    private InventoryService inventoryService;
+    private final InventoryService inventoryService;
 
     @GetMapping("/check/{productId}")
     public ResponseEntity<Boolean> checkStock(
             @PathVariable("productId") String productId,
             @RequestParam("qty") Integer qty) {
-
+        log.info("Received GET request to check stock for Product: {}", productId);
         boolean inStock = inventoryService.checkStock(productId, qty);
         return ResponseEntity.ok(inStock);
     }
@@ -25,12 +27,8 @@ public class InventoryController {
     public ResponseEntity<String> deductStock(
             @PathVariable("productId") String productId,
             @RequestParam("qty") Integer qty) {
-
-        try {
-            inventoryService.deductStock(productId, qty);
-            return ResponseEntity.ok("Successfully deducted " + qty + " items for product: " + productId);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Failed to deduct stock: " + e.getMessage());
-        }
+        log.info("Received POST request to deduct stock for Product: {}", productId);
+        inventoryService.deductStock(productId, qty);
+        return ResponseEntity.ok("Successfully deducted " + qty + " items for product: " + productId);
     }
 }
