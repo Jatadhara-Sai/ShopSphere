@@ -7,7 +7,8 @@ import com.shopsphere.catalog.Mapper.ProductMapper;
 import com.shopsphere.catalog.Repository.ProductRepository;
 import com.shopsphere.catalog.RequestDTO.CustomOptionRequestDTO;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,31 +16,38 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 @Transactional(readOnly = true)
 public class ProductServiceImpl implements ProductService {
 
+    // Correct Manual Logger Declaration using SLF4J
+    private static final Logger log = LoggerFactory.getLogger(ProductServiceImpl.class);
+
     private final ProductRepository productRepository;
 
-    @Transactional // Ensures rollback if save fails
+    @Override
+    @Transactional
     public Product createProduct(Product product) {
         if (product.getCustomOptions() != null) {
+            // Set the parent reference for each child (Bi-directional mapping)
             product.getCustomOptions().forEach(o -> o.setProduct(product));
         }
-        log.info("Creating product {}", product.getName());
+        log.info("Creating product with name: {}", product.getName());
         return productRepository.save(product);
     }
 
+    @Override
     public List<Product> getAllProducts() {
-        log.info("Fetching all products");
+        log.info("Fetching all products from database");
         return productRepository.findAll();
     }
 
+    @Override
     public Product getProductById(Long id) {
         return productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
     }
 
+    @Override
     @Transactional
     public Product updateProduct(Long id, Product updatedProduct) {
         Product existing = getProductById(id);
@@ -48,7 +56,7 @@ public class ProductServiceImpl implements ProductService {
         existing.setBasePrice(updatedProduct.getBasePrice());
         existing.setPreviewImage(updatedProduct.getPreviewImage());
 
-        // This requires orphanRemoval = true in the Entity
+        // Clear existing options to replace them with the new set
         existing.getCustomOptions().clear();
 
         if (updatedProduct.getCustomOptions() != null) {
@@ -58,17 +66,19 @@ public class ProductServiceImpl implements ProductService {
             });
         }
 
+        log.info("Updating product ID: {}", id);
         return productRepository.save(existing);
     }
 
+    @Override
     @Transactional
     public void deleteProduct(Long id) {
-        // You can also use productRepository.deleteById(id)
-        // but fetching first ensures the ResourceNotFoundException is thrown
         Product product = getProductById(id);
+        log.warn("Deleting product ID: {}", id);
         productRepository.delete(product);
     }
 
+    @Override
     public double calculatePrice(Long id) {
         Product product = getProductById(id);
         return product.getBasePrice() +
@@ -77,15 +87,16 @@ public class ProductServiceImpl implements ProductService {
                         .sum();
     }
 
+    @Override
     @Transactional
     public CustomOption createProductUserPreference(CustomOptionRequestDTO dto) {
         Product product = getProductById(dto.getProductId());
         CustomOption option = ProductMapper.toEntity(dto, product);
 
-        // Let Hibernate manage the state via the managed 'product' entity
+        // Link option to product
         product.getCustomOptions().add(option);
+
+        log.info("Added new preference option to product ID: {}", dto.getProductId());
         return option;
-        // With @Transactional, you don't even need to call save() here
-        // if the entity is already managed, but calling it doesn't hurt.
     }
 }

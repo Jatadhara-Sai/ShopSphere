@@ -42,7 +42,6 @@ public class ProductController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ProductResponseDTO> getById(@PathVariable Long id) {
-        // Assuming service throws an exception if not found, caught by Global Exception Handler
         return ResponseEntity.ok(ProductMapper.toDTO(productService.getProductById(id)));
     }
 
@@ -56,7 +55,7 @@ public class ProductController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         productService.deleteProduct(id);
-        return ResponseEntity.noContent().build(); // 204 No Content is standard for deletes
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/price")
