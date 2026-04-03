@@ -1,6 +1,8 @@
 package com.shopsphere.inventory.controller;
 
+import com.shopsphere.inventory.dto.StockRequest;
 import com.shopsphere.inventory.service.InventoryService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -14,21 +16,18 @@ public class InventoryController {
 
     private final InventoryService inventoryService;
 
-    @GetMapping("/check/{productId}")
-    public ResponseEntity<Boolean> checkStock(
-            @PathVariable("productId") String productId,
-            @RequestParam("qty") Integer qty) {
-        log.info("Received GET request to check stock for Product: {}", productId);
-        boolean inStock = inventoryService.checkStock(productId, qty);
+    @PostMapping("/check")
+    public ResponseEntity<Boolean> checkStock(@Valid @RequestBody StockRequest request) {
+        log.info("Received POST request to check stock for Product: {}", request.getProductId());
+        boolean inStock = inventoryService.checkStock(request.getProductId(), request.getQuantity());
         return ResponseEntity.ok(inStock);
     }
 
-    @PostMapping("/deduct/{productId}")
-    public ResponseEntity<String> deductStock(
-            @PathVariable("productId") String productId,
-            @RequestParam("qty") Integer qty) {
-        log.info("Received POST request to deduct stock for Product: {}", productId);
-        inventoryService.deductStock(productId, qty);
-        return ResponseEntity.ok("Successfully deducted " + qty + " items for product: " + productId);
+    @PostMapping("/deduct")
+    public ResponseEntity<String> deductStock(@Valid @RequestBody StockRequest request) {
+        log.info("Received POST request to deduct stock for Product: {}", request.getProductId());
+        inventoryService.deductStock(request.getProductId(), request.getQuantity());
+        return ResponseEntity
+                .ok("Successfully deducted " + request.getQuantity() + " items for product: " + request.getProductId());
     }
 }
