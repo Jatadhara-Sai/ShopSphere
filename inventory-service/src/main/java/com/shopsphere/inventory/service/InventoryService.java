@@ -4,6 +4,7 @@ import com.shopsphere.inventory.exception.InsufficientStockException;
 import com.shopsphere.inventory.exception.ResourceNotFoundException;
 import com.shopsphere.inventory.model.InventoryItem;
 import com.shopsphere.inventory.repository.InventoryRepository;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ public class InventoryService {
 
     private final InventoryRepository inventoryRepository;
 
+    @Transactional(readOnly = true)
     public boolean checkStock(String productId, Integer qty) {
         log.info("Checking stock for Product ID: {} | Requested Qty: {}", productId, qty);
         return inventoryRepository.findById(productId)
@@ -22,6 +24,7 @@ public class InventoryService {
                 .orElse(false);
     }
 
+    @Transactional
     public void deductStock(String productId, Integer qty) {
         log.info("Attempting to deduct {} items from Product ID: {}", qty, productId);
         InventoryItem item = inventoryRepository.findById(productId)
