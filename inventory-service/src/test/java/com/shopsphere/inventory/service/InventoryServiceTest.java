@@ -1,5 +1,6 @@
 package com.shopsphere.inventory.service;
 
+import com.shopsphere.inventory.exception.InsufficientStockException;
 import com.shopsphere.inventory.model.InventoryItem;
 import com.shopsphere.inventory.repository.InventoryRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,10 +18,10 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class InventoryServiceTest {
 
-    @Mock 
+    @Mock
     private InventoryRepository inventoryRepository;
 
-    @InjectMocks 
+    @InjectMocks
     private InventoryService inventoryService;
 
     private InventoryItem mockItem;
@@ -47,9 +48,7 @@ public class InventoryServiceTest {
     @Test
     void checkStock_WhenProductNotFound_ShouldReturnFalse() {
         when(inventoryRepository.findById("P999")).thenReturn(Optional.empty());
-
         boolean result = inventoryService.checkStock("P999", 10);
-
         assertFalse(result);
     }
 
@@ -62,9 +61,11 @@ public class InventoryServiceTest {
     }
 
     @Test
-    void deductStock_WhenStockIsInsufficient_ShouldNotSave() {
+    void deductStock_WhenStockIsInsufficient_ShouldThrowExceptionAndNotSave() {
         when(inventoryRepository.findById("P101")).thenReturn(Optional.of(mockItem));
-        inventoryService.deductStock("P101", 60);
+        assertThrows(InsufficientStockException.class, () -> {
+            inventoryService.deductStock("P101", 60);
+        });
         assertEquals(50, mockItem.getStockLevel());
         verify(inventoryRepository, never()).save(any(InventoryItem.class));
     }
