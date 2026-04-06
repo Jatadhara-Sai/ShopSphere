@@ -1,36 +1,33 @@
 package com.shopsphere.inventory.controller;
 
+import com.shopsphere.inventory.dto.StockRequest;
 import com.shopsphere.inventory.service.InventoryService;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-    
+
 @RestController
 @RequestMapping("/api/inventory")
+@Slf4j
+@RequiredArgsConstructor
 public class InventoryController {
 
-    @Autowired
-    private InventoryService inventoryService;
+    private final InventoryService inventoryService;
 
-    @GetMapping("/check/{productId}")
-    public ResponseEntity<Boolean> checkStock(
-            @PathVariable("productId") String productId,
-            @RequestParam("qty") Integer qty) {
-
-        boolean inStock = inventoryService.checkStock(productId, qty);
+    @PostMapping("/check")
+    public ResponseEntity<Boolean> checkStock(@Valid @RequestBody StockRequest request) {
+        log.info("Received POST request to check stock for Product: {}", request.getProductId());
+        boolean inStock = inventoryService.checkStock(request.getProductId(), request.getQuantity());
         return ResponseEntity.ok(inStock);
     }
 
-    @PostMapping("/deduct/{productId}")
-    public ResponseEntity<String> deductStock(
-            @PathVariable("productId") String productId,
-            @RequestParam("qty") Integer qty) {
-
-        try {
-            inventoryService.deductStock(productId, qty);
-            return ResponseEntity.ok("Successfully deducted " + qty + " items for product: " + productId);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Failed to deduct stock: " + e.getMessage());
-        }
+    @PostMapping("/deduct")
+    public ResponseEntity<String> deductStock(@Valid @RequestBody StockRequest request) {
+        log.info("Received POST request to deduct stock for Product: {}", request.getProductId());
+        inventoryService.deductStock(request.getProductId(), request.getQuantity());
+        return ResponseEntity
+                .ok("Successfully deducted " + request.getQuantity() + " items for product: " + request.getProductId());
     }
 }
