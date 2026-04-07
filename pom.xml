@@ -11,14 +11,13 @@
 
     <properties>
         <java.version>21</java.version>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
         <spring-boot.version>3.2.4</spring-boot.version> 
         <spring-cloud.version>2023.0.0</spring-cloud.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <!-- Tells all child services which Spring Boot versions to use -->
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
@@ -26,6 +25,7 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- Tells all child services which Spring Cloud versions to use -->
             <dependency>
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
@@ -37,28 +37,11 @@
     </dependencyManagement>
 
     <modules>
-        <module>infrastructure</module> 
+        <module>infrastructure</module>
+        <module>inventory-service</module>
+        <module>order-service</module>
         <module>auth-service</module>
         <module>catalog-service</module>
-        <module>order-service</module>
-        <module>inventory-service</module>
-        <module>logistics-service</module>
-        <module>analytics-service</module> 
-        <module>api-gateway</module>
     </modules>
 
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.13.0</version>
-                <configuration>
-                    <source>21</source>
-                    <target>21</target>
-                    <parameters>true</parameters>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
 </project>

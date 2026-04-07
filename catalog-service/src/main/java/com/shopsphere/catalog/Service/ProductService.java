@@ -1,24 +1,11 @@
 package com.shopsphere.catalog.Service;
 
-import com.shopsphere.catalog.Entity.CustomOption;
 import com.shopsphere.catalog.Entity.Product;
-import com.shopsphere.catalog.RequestDTO.CustomOptionRequestDTO;
-
+import com.shopsphere.catalog.RequestDTO.ProductRequestDTO;
 import java.util.List;
 
 public interface ProductService {
-    Product createProduct(Product product);
-
+    Product createProduct(ProductRequestDTO dto); // Updated to take DTO
     List<Product> getAllProducts();
-
     Product getProductById(Long id);
-
-    Product updateProduct(Long id, Product product);
-
-    void deleteProduct(Long id);
-
-    double calculatePrice(Long id);
-
-    CustomOption createProductUserPreference(CustomOptionRequestDTO dto);
-
 }
