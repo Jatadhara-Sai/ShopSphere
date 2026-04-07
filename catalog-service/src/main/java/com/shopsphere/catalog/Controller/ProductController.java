@@ -1,13 +1,10 @@
 package com.shopsphere.catalog.Controller;
 
-import com.shopsphere.catalog.Entity.CustomOption;
+import com.shopsphere.catalog.Entity.Product;
 import com.shopsphere.catalog.Mapper.ProductMapper;
-import com.shopsphere.catalog.RequestDTO.CustomOptionRequestDTO;
 import com.shopsphere.catalog.RequestDTO.ProductRequestDTO;
-import com.shopsphere.catalog.ResponseDTO.CustomOptionResponseDTO;
 import com.shopsphere.catalog.ResponseDTO.ProductResponseDTO;
 import com.shopsphere.catalog.Service.ProductService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,18 +14,16 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/products")
-@RequiredArgsConstructor
 public class ProductController {
 
     @Autowired
-    private final ProductService productService;
+    private ProductService productService;
 
-    @PostMapping
-    public ResponseEntity<ProductResponseDTO> create( @RequestBody ProductRequestDTO dto) {
-        ProductResponseDTO response = ProductMapper.toDTO(
-                productService.createProduct(ProductMapper.toEntity(dto))
-        );
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    @PostMapping("/create")
+    public ResponseEntity<ProductResponseDTO> create(@RequestBody ProductRequestDTO dto) {
+        // Service now takes the DTO directly to handle ID-based lookup
+        Product savedProduct = productService.createProduct(dto);
+        return new ResponseEntity<>(ProductMapper.toDTO(savedProduct), HttpStatus.CREATED);
     }
 
     @GetMapping
@@ -45,27 +40,4 @@ public class ProductController {
         return ResponseEntity.ok(ProductMapper.toDTO(productService.getProductById(id)));
     }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<ProductResponseDTO> update(@PathVariable Long id,  @RequestBody ProductRequestDTO dto) {
-        return ResponseEntity.ok(
-                ProductMapper.toDTO(productService.updateProduct(id, ProductMapper.toEntity(dto)))
-        );
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        productService.deleteProduct(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @GetMapping("/{id}/price")
-    public ResponseEntity<Double> getPrice(@PathVariable Long id) {
-        return ResponseEntity.ok(productService.calculatePrice(id));
-    }
-
-    @PostMapping("/custom")
-    public ResponseEntity<CustomOptionResponseDTO> createCustom(@RequestBody CustomOptionRequestDTO dto) {
-        CustomOption option = productService.createProductUserPreference(dto);
-        return new ResponseEntity<>(ProductMapper.toDTO(option), HttpStatus.CREATED);
-    }
 }

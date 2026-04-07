@@ -1,30 +1,27 @@
 package com.shopsphere.catalog.Entity;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name="custom_option")
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class CustomOption{
-
+@Table(name = "custom_option")
+public class CustomOption {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String type;
-    private String value;
-    private double priceAdjustment;
+    private String type;            // e.g., "Color", "Size", "Material"
+    private String value;           // e.g., "Crimson Red", "XL", "Leather"
+    private double priceAdjustment; // e.g., 150.00
 
-    @JsonBackReference
-    @ManyToOne
-    @JoinColumn(name= "product_id")
-    private Product product;
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    public String getType() { return type; }
+    public void setType(String type) { this.type = type; }
+    public String getValue() { return value; }
+    public void setValue(String value) { this.value = value; }
+    public double getPriceAdjustment() { return priceAdjustment; }
+    public void setPriceAdjustment(double priceAdjustment) { this.priceAdjustment = priceAdjustment; }
 
-
+    public CustomOption() {}
 }
