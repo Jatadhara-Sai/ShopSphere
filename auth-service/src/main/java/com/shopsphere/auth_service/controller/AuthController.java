@@ -1,34 +1,36 @@
 package com.shopsphere.auth_service.controller;
 
+import com.shopsphere.auth_service.dto.AuthResponse;
 import com.shopsphere.auth_service.dto.LoginRequest;
 import com.shopsphere.auth_service.model.User;
-import com.shopsphere.auth_service.repository.UserRepository; // Make sure this is imported!
+import com.shopsphere.auth_service.service.AuthService;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    // 1. Declare the repository
-    private final UserRepository userRepository;
+    // We only inject the Service now, NOT the Repository or PasswordEncoder
+    private final AuthService authService;
 
-    // 2. Inject it via constructor
-    public AuthController(UserRepository userRepository) {
-        this.userRepository = userRepository;
+    public AuthController(AuthService authService) {
+        this.authService = authService;
     }
 
     @PostMapping("/register")
-    public String registerUser(@RequestBody User user) {
-        // 3. USE the repository to save the user to MySQL!
-        userRepository.save(user);
-
-        System.out.println("Saved user to database: " + user.getUsername());
-        return "Registration Successful";
+    public ResponseEntity<String> registerUser(@RequestBody User user) {
+        // The service does all the work. If an error happens, the GlobalExceptionHandler catches it!
+        authService.registerUser(user);
+        return ResponseEntity.ok("Registration Successful");
     }
 
     @PostMapping("/login")
-    public String loginUser(@RequestBody LoginRequest loginRequest) {
-        System.out.println("Login attempt for user: " + loginRequest.getUsername());
-        return "Login Successful";
+    public ResponseEntity<AuthResponse> loginUser(@RequestBody LoginRequest loginRequest) {
+        // Get the token string from the service
+        String token = authService.loginUser(loginRequest);
+
+        // Wrap it in our DTO so it looks like { "token": "eyJhbG..." } in Postman
+        return ResponseEntity.ok(new AuthResponse(token));
     }
 }

@@ -8,17 +8,30 @@ public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "user_id")
     private Long id;
 
+    @Column(name = "user_full_name")
     private String name;
+
+    @Column(name = "user_name")
     private String username;
+
+    @Column(name = "user_email")
     private String email;
+
+    @Column(name = "user_password")
     private String password;
+
+    @Column(name = "user_address")
     private String address;
+
+    @Column(name = "user_gender")
+    private String gender;
 
     public User() {}
 
-    // Getters and Setters for everything (including 'id')
+    // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -36,4 +49,7 @@ public class User {
 
     public String getAddress() { return address; }
     public void setAddress(String address) { this.address = address; }
+
+    public String getGender() { return gender; }
+    public void setGender(String gender) { this.gender = gender; }
 }
