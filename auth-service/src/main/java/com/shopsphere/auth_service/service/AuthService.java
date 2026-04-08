@@ -15,9 +15,8 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtUtil jwtUtil; // 1. ADD THIS
+    private final JwtUtil jwtUtil;
 
-    // 2. UPDATE CONSTRUCTOR
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -25,7 +24,7 @@ public class AuthService {
     }
 
     public void registerUser(User user) {
-        // ... Keep your existing registerUser code exactly the same ...
+
         String emailRegex = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
         if (user.getEmail() == null || !user.getEmail().matches(emailRegex)) {
             throw new InvalidEmailFormatException("Error: Please provide a valid email address!");
@@ -40,7 +39,6 @@ public class AuthService {
         userRepository.save(user);
     }
 
-    // 3. UPDATE LOGIN METHOD TO RETURN THE TOKEN
     public String loginUser(LoginRequest loginRequest) {
         User existingUser = userRepository.findByUsername(loginRequest.getUsername());
 
@@ -50,5 +48,36 @@ public class AuthService {
 
         // If password is correct, generate and return the JWT!
         return jwtUtil.generateToken(loginRequest.getUsername());
+    }
+
+    public User getUserByUsername(String userName){
+        User user = userRepository.findByUsername(userName);
+
+        if(user == null){
+            throw new RuntimeException("Username not Found");
+        }
+
+        return user;
+    }
+
+    public User updateUserById(Long id, User userDetails){
+        User existingUser = userRepository.findById(id)
+                .orElseThrow(()-> new RuntimeException("User ID not found " + id));
+        existingUser.setName(userDetails.getName());
+        existingUser.setAddress(userDetails.getAddress());
+        existingUser.setGender(userDetails.getGender());
+
+        if(userDetails.getPassword() != null){
+            existingUser.setPassword(passwordEncoder.encode(userDetails.getPassword()));
+        }
+
+        return userRepository.save(existingUser);
+    }
+
+    public void deleteUser(Long id){
+        if(!userRepository.existsById(id)){
+            throw new RuntimeException("Cannot Delete. User not found");
+        }
+        userRepository.deleteById(id);
     }
 }

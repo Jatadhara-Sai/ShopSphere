@@ -4,6 +4,7 @@ import com.shopsphere.auth_service.dto.AuthResponse;
 import com.shopsphere.auth_service.dto.LoginRequest;
 import com.shopsphere.auth_service.model.User;
 import com.shopsphere.auth_service.service.AuthService;
+import org.apache.coyote.Response;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    // We only inject the Service now, NOT the Repository or PasswordEncoder
     private final AuthService authService;
 
     public AuthController(AuthService authService) {
@@ -33,4 +33,6 @@ public class AuthController {
         // Wrap it in our DTO so it looks like { "token": "eyJhbG..." } in Postman
         return ResponseEntity.ok(new AuthResponse(token));
     }
+
+
 }
