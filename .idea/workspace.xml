@@ -27,31 +27,31 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
-  <component name="ProjectColorInfo"><![CDATA[{
-  "customColor": "",
-  "associatedIndex": 0
-}]]></component>
+  <component name="ProjectColorInfo">{
+  &quot;customColor&quot;: &quot;&quot;,
+  &quot;associatedIndex&quot;: 0
+}</component>
   <component name="ProjectId" id="3C3oDLYuV3wtc65hdfwicEeKDRI" />
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "Application.AuthServer Application.executor": "Run",
-    "Application.CatalogService Application.executor": "Run",
-    "Application.EurekaServer Application.executor": "Run",
-    "Application.LogisticsService Application.executor": "Run",
-    "Application.LogisticsServiceApplication.executor": "Run",
-    "Application.OrderService Application.executor": "Run",
-    "Application.OrderServiceApplication.executor": "Run",
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "git-widget-placeholder": "Order__Service__Branch",
-    "kotlin-language-version-configured": "true"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Application.AuthServer Application.executor&quot;: &quot;Run&quot;,
+    &quot;Application.CatalogService Application.executor&quot;: &quot;Run&quot;,
+    &quot;Application.EurekaServer Application.executor&quot;: &quot;Run&quot;,
+    &quot;Application.LogisticsService Application.executor&quot;: &quot;Run&quot;,
+    &quot;Application.LogisticsServiceApplication.executor&quot;: &quot;Run&quot;,
+    &quot;Application.OrderService Application.executor&quot;: &quot;Run&quot;,
+    &quot;Application.OrderServiceApplication.executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;Order__Service__Branch&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;
   }
-}]]></component>
+}</component>
   <component name="RunManager" selected="Application.LogisticsService Application">
     <configuration name="AuthService Application" type="Application" factoryName="Application">
       <option name="MAIN_CLASS_NAME" value="com.shopsphere.auth_service.AuthServiceApplication" />
@@ -100,11 +100,11 @@
       <method v="2" />
     </configuration>
     <list>
-      <item itemvalue="Application.EurekaService Application" />
       <item itemvalue="Application.AuthService Application" />
       <item itemvalue="Application.CatalogService Application" />
-      <item itemvalue="Application.OrderService Application" />
+      <item itemvalue="Application.EurekaService Application" />
       <item itemvalue="Application.LogisticsService Application" />
+      <item itemvalue="Application.OrderService Application" />
     </list>
   </component>
   <component name="TaskManager">

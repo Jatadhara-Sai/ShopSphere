@@ -11,7 +11,6 @@ public class ShipmentResponse {
     private String status;
     private LocalDate estimatedDelivery;
 
-    // Getters and Setters
     public String getShipmentId() { return shipmentId; }
     public void setShipmentId(String shipmentId) { this.shipmentId = shipmentId; }
 
