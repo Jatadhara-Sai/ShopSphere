@@ -5,6 +5,7 @@ import com.shopsphere.logistics.carrier.MockDelhiveryClient;
 import com.shopsphere.logistics.carrier.MockShiprocketClient;
 import com.shopsphere.logistics.entity.Shipment;
 import com.shopsphere.logistics.entity.ShipmentStatus;
+import com.shopsphere.logistics.exception.InvalidShipmentStatusException;
 import com.shopsphere.logistics.exception.ShipmentAlreadyExistsException;
 import com.shopsphere.logistics.exception.ShipmentNotFoundException;
 import com.shopsphere.logistics.repository.ShipmentRepository;
@@ -56,4 +57,32 @@ public class ShipmentService {
                 .orElseThrow(() -> new ShipmentNotFoundException(
                         "Shipment not found for orderId: " + orderId));
     }
+
+    public Shipment updateShipmentStatusByOrderId(String orderId, String status) {
+
+        ShipmentStatus newStatus;
+        try {
+            newStatus = ShipmentStatus.valueOf(status.toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new InvalidShipmentStatusException(
+                    "Invalid shipment status: " + status);
+        }
+
+        Shipment shipment = repository.findByOrderId(orderId)
+                .orElseThrow(() ->
+                        new ShipmentNotFoundException(
+                                "Shipment not found for orderId: " + orderId));
+
+        ShipmentStatus currentStatus = shipment.getStatus();
+
+        if (!currentStatus.canTransitionTo(newStatus)) {
+            throw new InvalidShipmentStatusException(
+                    "Invalid status transition from "
+                            + currentStatus + " to " + newStatus);
+        }
+
+        shipment.setStatus(newStatus);
+        return repository.save(shipment);
+    }
 }
+
