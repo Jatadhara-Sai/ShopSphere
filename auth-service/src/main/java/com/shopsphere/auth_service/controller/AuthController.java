@@ -4,7 +4,7 @@ import com.shopsphere.auth_service.dto.AuthResponse;
 import com.shopsphere.auth_service.dto.LoginRequest;
 import com.shopsphere.auth_service.model.User;
 import com.shopsphere.auth_service.service.AuthService;
-import org.apache.coyote.Response;
+// import org.apache.coyote.Response;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 

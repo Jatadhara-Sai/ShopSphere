@@ -2,9 +2,9 @@ package com.shopsphere.order.Service;
 
 import com.shopsphere.order.DTO.OrderRequest;
 import com.shopsphere.order.DTO.OrderResponse;
-import com.shopsphere.order.Entity.OrderEntity;
+// import com.shopsphere.order.Entity.OrderEntity;
 import com.shopsphere.order.Enums.OrderStatus;
-import com.shopsphere.order.Repository.OrderRepository;
+// import com.shopsphere.order.Repository.OrderRepository;
 
 import java.util.List;
 
