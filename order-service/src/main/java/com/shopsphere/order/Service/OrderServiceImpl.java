@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -69,53 +70,73 @@ public class OrderServiceImpl implements OrderService {
             throw new ResourceNotFoundException("Product Not Found");
         }
 
-        // --- SAFE PRICE CALCULATION FIX ---
         Double unitPrice = product.getTotalPrice() != null ? product.getTotalPrice() : product.getBasePrice();
         if (unitPrice == null) {
             throw new ResourceNotFoundException("Product price is completely unavailable");
         }
 
-        // 1. Create and save the order first
+        List<String> formattedOptions = new ArrayList<>();
+        if (product.getCustomOptions() != null && !product.getCustomOptions().isEmpty()) {
+            for (CustomOptionDTO option : product.getCustomOptions()) {
+                formattedOptions.add(option.getType() + ": " + option.getValue());
+            }
+        }
+
         OrderEntity orders = new OrderEntity();
         orders.setProductId(product.getProductId());
         orders.setCustomerId(user.getId());
         orders.setPriceAtPurchase(unitPrice);
         orders.setTotalAmount(unitPrice * orderRequest.getQuantity());
-        orders.setStatus(OrderStatus.CONFIRMED);
+        orders.setStatus(OrderStatus.PENDING_PAYMENT); // Fixed LLD Requirement
         orders.setQuantity(orderRequest.getQuantity());
+        orders.setCustomizationDetails(formattedOptions);
 
         OrderEntity savedOrder = orderRepository.save(orders);
 
-        // 2. Synchronously deduct inventory
-        // FIX: Create the StockRequest object expected by the InventoryClient
-        StockRequest stockRequest = new StockRequest(String.valueOf(product.getProductId()),
-                orderRequest.getQuantity());
-        inventoryClient.deductStock(stockRequest);
-
+        // NOTE: Stock deduction is moved to confirmPayment to avoid distributed transaction loss
         return mapToResponse(savedOrder);
     }
 
     @Override
-    @Transactional // Ensure this method is transactional to allow rollback
+    @Transactional
+    public OrderResponse confirmPayment(Long orderId) {
+        OrderEntity order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order Id not found"));
+
+        ValidTransaction(order.getStatus(), OrderStatus.CONFIRMED);
+
+        // Synchronous Saga-Lite: If inventory fails, the transaction rolls back 
+        // and the order safely remains in PENDING_PAYMENT.
+        StockRequest stockRequest = new StockRequest(String.valueOf(order.getProductId()), order.getQuantity());
+        inventoryClient.deductStock(stockRequest);
+
+        order.setStatus(OrderStatus.CONFIRMED);
+        order.setUpdatedAt(LocalDateTime.now());
+        
+        return mapToResponse(orderRepository.save(order));
+    }
+
+    @Override
+    @Transactional
     public OrderResponse updateStatus(Long orderId, OrderStatus newStatus) {
         OrderEntity order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order Id not found"));
 
         ValidTransaction(order.getStatus(), newStatus);
 
-        order.setStatus(newStatus);
-        order.setUpdatedAt(LocalDateTime.now());
-        OrderEntity savedOrder = orderRepository.save(order);
-
         if (newStatus == OrderStatus.SHIPPED) {
             try {
                 logisticsClient.createShipment(String.valueOf(orderId));
             } catch (Exception e) {
-                // FIX: Throw a RuntimeException to rollback the transaction
-                // so the order status does not change to SHIPPED in the database
-                throw new IllegalStateException("Logistics failure: Could not create shipment for Order " + orderId, e);
+                // If logistics is down, we throw an exception to roll back the transaction.
+                // This prevents the DB from showing SHIPPED when no shipment exists.
+                throw new IllegalStateException("Logistics failure: Could not create shipment. Order status rollback applied.", e);
             }
         }
+
+        order.setStatus(newStatus);
+        order.setUpdatedAt(LocalDateTime.now());
+        OrderEntity savedOrder = orderRepository.save(order);
 
         return mapToResponse(savedOrder);
     }
@@ -147,6 +168,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private static final Map<OrderStatus, List<OrderStatus>> ALLOWED_TRANSITIONS = Map.of(
+            OrderStatus.PENDING_PAYMENT, List.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
             OrderStatus.CONFIRMED, List.of(OrderStatus.PACKED, OrderStatus.CANCELLED),
             OrderStatus.PACKED, List.of(OrderStatus.SHIPPED, OrderStatus.CANCELLED),
             OrderStatus.SHIPPED, List.of(OrderStatus.DELIVERED),
@@ -173,6 +195,7 @@ public class OrderServiceImpl implements OrderService {
         res.setTotalOrderAmount(orderEntity.getTotalAmount());
         res.setCreatedAt(orderEntity.getCreatedAt());
         res.setUpdatedAt(orderEntity.getUpdatedAt());
+        res.setCustomizationDetails(orderEntity.getCustomizationDetails());
 
         if (orderEntity.getStatus() == OrderStatus.SHIPPED || orderEntity.getStatus() == OrderStatus.DELIVERED) {
             try {
