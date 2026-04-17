@@ -1,4 +1,5 @@
 package com.shopsphere.catalog.Service;
+
 import com.shopsphere.catalog.Entity.Product;
 import com.shopsphere.catalog.Entity.CustomOption;
 import com.shopsphere.catalog.Exception.ResourceNotFoundException;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 @Service
@@ -30,26 +32,27 @@ public class ProductServiceImpl implements ProductService {
            product.setName(dto.getName());
            product.setBasePrice(dto.getBasePrice());
            product.setPreviewImage(dto.getPreviewImage());
+           product.setActive(true);
 
            if (dto.getSelectedOptionIds() != null && !dto.getSelectedOptionIds().isEmpty()) {
                List<CustomOption> options = optionRepository.findAllById(dto.getSelectedOptionIds());
-               product.setCustomOptions(options);
+               product.setCustomOptions(new LinkedHashSet<>(options));
            }
            return productRepository.save(product);
     }
 
    @Override
     public List<Product> getAllProducts() {
-        logger.info("Fetching all products");
-        return productRepository.findAll();
+        logger.info("Fetching all ACTIVE products directly from DB");
+        return productRepository.findByIsActiveTrue();
     }
 
     @Override
     public Product getProductById(Long id) {
-        logger.info("Fetching product with id: {}", id);
-        return productRepository.findById(id)
+        logger.info("Fetching product {} directly from DB", id);
+        return productRepository.findByProductIdAndIsActiveTrue(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Product not found with id: " + id));
+                        new ResourceNotFoundException("Active Product not found with id: " + id));
     }
 
     @Override
@@ -62,16 +65,16 @@ public class ProductServiceImpl implements ProductService {
 
         if (dto.getSelectedOptionIds() != null) {
             List<CustomOption> options = optionRepository.findAllById(dto.getSelectedOptionIds());
-            product.setCustomOptions(options);
+            product.setCustomOptions(new LinkedHashSet<>(options));
         }
         return productRepository.save(product);
     }
 
     @Override
     public void deleteProduct(Long id) {
-        logger.info("Deleting product with id: {}", id);
+        logger.info("Deactivating product with id: {}", id);
         Product product = getProductById(id);
-        productRepository.delete(product);
+        product.setActive(false);
+        productRepository.save(product);
     }
 }
-

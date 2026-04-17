@@ -1,4 +1,5 @@
 package com.shopsphere.catalog.Controller;
+
 import com.shopsphere.catalog.Entity.Product;
 import com.shopsphere.catalog.Mapper.ProductMapper;
 import com.shopsphere.catalog.RequestDTO.ProductRequestDTO;
@@ -9,16 +10,26 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {
+
     @Autowired
     private ProductService productService;
 
     @PostMapping("/create")
-    public ResponseEntity<ProductResponseDTO> create(@Valid @RequestBody ProductRequestDTO dto) {
+    public ResponseEntity<?> create(
+            @Valid @RequestBody ProductRequestDTO dto,
+            @RequestHeader(value = "X-User-Role", defaultValue = "UNKNOWN") String role) {
+        
+        if (!"ROLE_ADMIN".equals(role) && !"ROLE_SELLER".equals(role)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("Access Denied: You do not have permission to create products.");
+        }
+
         Product saved = productService.createProduct(dto);
         return new ResponseEntity<>(ProductMapper.toDTO(saved), HttpStatus.CREATED);
     }
@@ -38,14 +49,32 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProductResponseDTO> update(@PathVariable Long id,
-                                                     @Valid @RequestBody ProductRequestDTO dto) {
+    public ResponseEntity<?> update(
+            @PathVariable Long id,
+            @Valid @RequestBody ProductRequestDTO dto,
+            @RequestHeader(value = "X-User-Role", defaultValue = "UNKNOWN") String role) {
+
+        if (!"ROLE_ADMIN".equals(role) && !"ROLE_SELLER".equals(role)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("Access Denied: You do not have permission to update products.");
+        }
+
         return ResponseEntity.ok(ProductMapper.toDTO(productService.updateProduct(id, dto)));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> delete(@PathVariable Long id) {
+    public ResponseEntity<?> delete(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-User-Role", defaultValue = "UNKNOWN") String role) {
+
+        if (!"ROLE_ADMIN".equals(role)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("Access Denied: Only Administrators can delete products.");
+        }
+
         productService.deleteProduct(id);
-        return ResponseEntity.ok("Product deleted successfully");
+        
+        // --- FIX: Updated the message to be accurate to the backend logic ---
+        return ResponseEntity.ok("Product deactivated successfully");
     }
 }

@@ -7,14 +7,16 @@ import com.shopsphere.order.Exception.ResourceNotFoundException;
 import com.shopsphere.order.Repository.OrderRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
-public class OrderServiceImpl implements OrderService{
+public class OrderServiceImpl implements OrderService {
 
     @Autowired
     private UserClient userClient;
@@ -28,8 +30,11 @@ public class OrderServiceImpl implements OrderService{
     @Autowired
     private OrderRepository orderRepository;
 
+    @Autowired
+    private InventoryClient inventoryClient;
+
     @Override
-    public List<OrderResponse> getAllOrders(){
+    public List<OrderResponse> getAllOrders() {
         return orderRepository.findAll()
                 .stream()
                 .map(this::mapToResponse)
@@ -37,72 +42,109 @@ public class OrderServiceImpl implements OrderService{
     }
 
     @Override
-    public OrderResponse getOrderById(Long orderId){
-        OrderEntity order =  orderRepository.findById(orderId)
-                .orElseThrow(()-> new ResourceNotFoundException("Order ID is not Found"));
+    public OrderResponse getOrderById(Long orderId) {
+        OrderEntity order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order ID is not Found"));
         return mapToResponse(order);
     }
 
     @Override
-    public OrderResponse placeOrder(OrderRequest orderRequest){
-
-        ProductDTO product = productClient.findProductById(orderRequest.getProductId());
-        UserDTO user = userClient.getUserByUserName(orderRequest.getUserName());
-
-        if(user == null){
-            throw new ResourceNotFoundException("Customer Not found");
-        }
-
-        if(product == null){
-            throw new ResourceNotFoundException("Product Not Found");
-        }
-
-        if (product.getTotalPrice() == null) {
-            throw new IllegalStateException("Product price calculation failed in Catalog Service");
-        }
-
-        OrderEntity orders = new OrderEntity();
-
-        orders.setProductId(product.getProductId());
-        orders.setCustomerId(user.getId());
-
-        double unitPrice = product.getTotalPrice();
-        orders.setPriceAtPurchase(unitPrice);
-
-        orders.setTotalAmount(unitPrice * orderRequest.getQuantity());
-
-        orders.setStatus(OrderStatus.CONFIRMED);
-        orders.setQuantity(orderRequest.getQuantity());
-
-        return mapToResponse(orderRepository.save(orders));
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getOrdersByCustomerId(Long customerId) {
+        List<OrderEntity> orders = orderRepository.findByCustomerId(customerId);
+        return orders.stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
     }
 
     @Override
-    public OrderResponse updateStatus(Long orderId, OrderStatus newStatus){
+    @Transactional
+    public OrderResponse placeOrder(OrderRequest orderRequest) {
+        ProductDTO product = productClient.findProductById(orderRequest.getProductId());
+        UserDTO user = userClient.getUserByUserName(orderRequest.getUserName());
+
+        if (user == null) {
+            throw new ResourceNotFoundException("Customer Not found");
+        }
+        if (product == null) {
+            throw new ResourceNotFoundException("Product Not Found");
+        }
+
+        Double unitPrice = product.getTotalPrice() != null ? product.getTotalPrice() : product.getBasePrice();
+        if (unitPrice == null) {
+            throw new ResourceNotFoundException("Product price is completely unavailable");
+        }
+
+        List<String> formattedOptions = new ArrayList<>();
+        if (product.getCustomOptions() != null && !product.getCustomOptions().isEmpty()) {
+            for (CustomOptionDTO option : product.getCustomOptions()) {
+                formattedOptions.add(option.getType() + ": " + option.getValue());
+            }
+        }
+
+        OrderEntity orders = new OrderEntity();
+        orders.setProductId(product.getProductId());
+        orders.setCustomerId(user.getId());
+        orders.setPriceAtPurchase(unitPrice);
+        orders.setTotalAmount(unitPrice * orderRequest.getQuantity());
+        orders.setStatus(OrderStatus.PENDING_PAYMENT); // Fixed LLD Requirement
+        orders.setQuantity(orderRequest.getQuantity());
+        orders.setCustomizationDetails(formattedOptions);
+
+        OrderEntity savedOrder = orderRepository.save(orders);
+
+        // NOTE: Stock deduction is moved to confirmPayment to avoid distributed transaction loss
+        return mapToResponse(savedOrder);
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse confirmPayment(Long orderId) {
         OrderEntity order = orderRepository.findById(orderId)
-                .orElseThrow(()-> new ResourceNotFoundException("Order Id not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Order Id not found"));
+
+        ValidTransaction(order.getStatus(), OrderStatus.CONFIRMED);
+
+        // Synchronous Saga-Lite: If inventory fails, the transaction rolls back 
+        // and the order safely remains in PENDING_PAYMENT.
+        StockRequest stockRequest = new StockRequest(String.valueOf(order.getProductId()), order.getQuantity());
+        inventoryClient.deductStock(stockRequest);
+
+        order.setStatus(OrderStatus.CONFIRMED);
+        order.setUpdatedAt(LocalDateTime.now());
+        
+        return mapToResponse(orderRepository.save(order));
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse updateStatus(Long orderId, OrderStatus newStatus) {
+        OrderEntity order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order Id not found"));
 
         ValidTransaction(order.getStatus(), newStatus);
-
-        order.setStatus(newStatus);
-        order.setUpdatedAt(LocalDateTime.now());
-        OrderEntity savedOrder = orderRepository.save(order);
 
         if (newStatus == OrderStatus.SHIPPED) {
             try {
                 logisticsClient.createShipment(String.valueOf(orderId));
             } catch (Exception e) {
-                System.err.println("Could not create shipment for Order " + orderId + ": " + e.getMessage());
+                // If logistics is down, we throw an exception to roll back the transaction.
+                // This prevents the DB from showing SHIPPED when no shipment exists.
+                throw new IllegalStateException("Logistics failure: Could not create shipment. Order status rollback applied.", e);
             }
         }
+
+        order.setStatus(newStatus);
+        order.setUpdatedAt(LocalDateTime.now());
+        OrderEntity savedOrder = orderRepository.save(order);
 
         return mapToResponse(savedOrder);
     }
 
     @Override
-    public OrderResponse cancelOrder(Long orderId){
+    public OrderResponse cancelOrder(Long orderId) {
         OrderEntity order = orderRepository.findById(orderId)
-                .orElseThrow(()-> new ResourceNotFoundException("Order Id not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Order Id not found"));
 
         ValidTransaction(order.getStatus(), OrderStatus.CANCELLED);
 
@@ -113,9 +155,9 @@ public class OrderServiceImpl implements OrderService{
     }
 
     @Override
-    public OrderResponse returnOrder(Long orderId){
+    public OrderResponse returnOrder(Long orderId) {
         OrderEntity order = orderRepository.findById(orderId)
-                .orElseThrow(()-> new ResourceNotFoundException("Order Id not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Order Id not found"));
 
         ValidTransaction(order.getStatus(), OrderStatus.RETURNED);
 
@@ -126,21 +168,20 @@ public class OrderServiceImpl implements OrderService{
     }
 
     private static final Map<OrderStatus, List<OrderStatus>> ALLOWED_TRANSITIONS = Map.of(
+            OrderStatus.PENDING_PAYMENT, List.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
             OrderStatus.CONFIRMED, List.of(OrderStatus.PACKED, OrderStatus.CANCELLED),
             OrderStatus.PACKED, List.of(OrderStatus.SHIPPED, OrderStatus.CANCELLED),
             OrderStatus.SHIPPED, List.of(OrderStatus.DELIVERED),
             OrderStatus.DELIVERED, List.of(OrderStatus.RETURNED),
             OrderStatus.CANCELLED, List.of(),
-            OrderStatus.RETURNED, List.of()
-    );
+            OrderStatus.RETURNED, List.of());
 
-    private void ValidTransaction(OrderStatus current, OrderStatus newStatus){
+    private void ValidTransaction(OrderStatus current, OrderStatus newStatus) {
         List<OrderStatus> valid = ALLOWED_TRANSITIONS.getOrDefault(current, List.of());
         if (!valid.contains(newStatus)) {
             throw new IllegalStateException(
                     "Invalid transition: " + current + " → " + newStatus +
-                            ". Allowed: " + valid
-            );
+                            ". Allowed: " + valid);
         }
     }
 
@@ -154,6 +195,7 @@ public class OrderServiceImpl implements OrderService{
         res.setTotalOrderAmount(orderEntity.getTotalAmount());
         res.setCreatedAt(orderEntity.getCreatedAt());
         res.setUpdatedAt(orderEntity.getUpdatedAt());
+        res.setCustomizationDetails(orderEntity.getCustomizationDetails());
 
         if (orderEntity.getStatus() == OrderStatus.SHIPPED || orderEntity.getStatus() == OrderStatus.DELIVERED) {
             try {
@@ -169,4 +211,3 @@ public class OrderServiceImpl implements OrderService{
         return res;
     }
 }
-

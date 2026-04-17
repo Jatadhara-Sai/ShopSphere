@@ -1,29 +1,25 @@
 package com.shopsphere.api_gateway.filter;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.MalformedJwtException;
+import io.jsonwebtoken.security.SignatureException;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.server.reactive.ServerHttpRequest;
-import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
-import reactor.core.publisher.Mono;
-
-import java.security.Key;
-import java.util.List;
 
 @Component
-@Slf4j
 public class AuthenticationFilter extends AbstractGatewayFilterFactory<AuthenticationFilter.Config> {
 
     @Value("${jwt.secret}")
-    private String secretKey;
+    private String secret;
 
     public AuthenticationFilter() {
         super(Config.class);
@@ -32,60 +28,57 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
     @Override
     public GatewayFilter apply(Config config) {
         return (exchange, chain) -> {
-            ServerHttpRequest request = exchange.getRequest();
-            String requestPath = request.getURI().getPath();
-
-            List<String> openApiEndpoints = List.of(
-                    "/api/auth/register",
-                    "/api/auth/login",
-                    "/eureka"
-            );
-
-            boolean isSecured = openApiEndpoints.stream()
-                    .noneMatch(requestPath::contains);
-
-            if (isSecured) {
-                if (!request.getHeaders().containsKey(HttpHeaders.AUTHORIZATION)) {
-                    log.warn("Gateway blocked request to {} - Missing Authorization Header", requestPath);
-                    return onError(exchange, "Missing Authorization Header", HttpStatus.UNAUTHORIZED);
-                }
-
-                String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-                if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                    authHeader = authHeader.substring(7);
-                } else {
-                    log.warn("Gateway blocked request to {} - Malformed Authorization Header", requestPath);
-                    return onError(exchange, "Malformed Authorization Header", HttpStatus.UNAUTHORIZED);
-                }
-
-                try {
-                    Jwts.parserBuilder()
-                            .setSigningKey(getSigningKey())
-                            .build()
-                            .parseClaimsJws(authHeader);
-                            
-                    log.info("Gateway authenticated secured request to {}", requestPath);
-                } catch (Exception e) {
-                    log.error("Gateway blocked request to {} - Invalid JWT Token: {}", requestPath, e.getMessage());
-                    return onError(exchange, "Unauthorized Access", HttpStatus.FORBIDDEN);
-                }
-            } else {
-                log.info("Gateway routing public request to {}", requestPath);
+            if (!exchange.getRequest().getHeaders().containsKey(HttpHeaders.AUTHORIZATION)) {
+                exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+                return exchange.getResponse().setComplete();
             }
 
-            return chain.filter(exchange);
+            // Keep the original header string intact
+            String originalAuthHeader = exchange.getRequest().getHeaders().get(HttpHeaders.AUTHORIZATION).get(0);
+            String token = originalAuthHeader;
+
+            if (token != null && token.startsWith("Bearer ")) {
+                token = token.substring(7);
+            } else {
+                exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+                return exchange.getResponse().setComplete();
+            }
+
+            try {
+                byte[] keyBytes = Decoders.BASE64.decode(secret);
+                
+                Claims claims = Jwts.parserBuilder()
+                        .setSigningKey(Keys.hmacShaKeyFor(keyBytes))
+                        .build()
+                        .parseClaimsJws(token)
+                        .getBody();
+
+                String username = claims.getSubject();
+                // NEW: Extract the role from the JWT token
+                String role = claims.get("role", String.class);
+
+                // Forward BOTH the username, the role, and the original Authorization header
+                ServerWebExchange modifiedExchange = exchange.mutate()
+                        .request(exchange.getRequest().mutate()
+                                .header("X-Logged-In-User", username)
+                                .header("X-User-Role", role != null ? role : "UNKNOWN") // Pass to downstream services
+                                .header(HttpHeaders.AUTHORIZATION, originalAuthHeader) 
+                                .build())
+                        .build();
+
+                return chain.filter(modifiedExchange);
+                
+            } catch (ExpiredJwtException e) {
+                exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+                return exchange.getResponse().setComplete();
+            } catch (SignatureException | MalformedJwtException e) {
+                exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+                return exchange.getResponse().setComplete();
+            } catch (Exception e) {
+                exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+                return exchange.getResponse().setComplete();
+            }
         };
-    }
-
-    private Mono<Void> onError(ServerWebExchange exchange, String err, HttpStatus httpStatus) {
-        ServerHttpResponse response = exchange.getResponse();
-        response.setStatusCode(httpStatus);
-        return response.setComplete();
-    }
-
-    private Key getSigningKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
-        return Keys.hmacShaKeyFor(keyBytes);
     }
 
     public static class Config {

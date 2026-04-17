@@ -5,11 +5,9 @@ import com.shopsphere.logistics.carrier.MockDelhiveryClient;
 import com.shopsphere.logistics.carrier.MockShiprocketClient;
 import com.shopsphere.logistics.entity.Shipment;
 import com.shopsphere.logistics.entity.ShipmentStatus;
-//import com.shopsphere.logistics.event.ShipmentEvent;
 import com.shopsphere.logistics.exception.InvalidShipmentStatusException;
 import com.shopsphere.logistics.exception.ShipmentAlreadyExistsException;
 import com.shopsphere.logistics.exception.ShipmentNotFoundException;
-//import com.shopsphere.logistics.kafka.ShipmentEventPublisher;
 import com.shopsphere.logistics.repository.ShipmentRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,16 +23,14 @@ public class ShipmentService {
     private final ShipmentRepository repository;
     private final MockDelhiveryClient delhiveryClient;
     private final MockShiprocketClient shiprocketClient;
-    //private final ShipmentEventPublisher eventPublisher;
 
     public ShipmentService(ShipmentRepository repository,
                            MockDelhiveryClient delhiveryClient,
                            MockShiprocketClient shiprocketClient
-                           /*,ShipmentEventPublisher eventPublisher*/) {
+                           ) {
         this.repository = repository;
         this.delhiveryClient = delhiveryClient;
         this.shiprocketClient = shiprocketClient;
-        //this.eventPublisher = eventPublisher;
     }
 
     public List<Shipment> getAllShipments() {
@@ -57,7 +53,6 @@ public class ShipmentService {
 
         Shipment savedShipment = repository.save(shipment);
 
-        //eventPublisher.publish(toEvent(savedShipment, "CREATED"));
 
         return savedShipment;
     }
@@ -96,8 +91,6 @@ public class ShipmentService {
 
         Shipment updatedShipment = repository.save(shipment);
 
-        //eventPublisher.publish(toEvent(updatedShipment, "STATUS_UPDATED"));
-
         return updatedShipment;
     }
 
@@ -117,8 +110,6 @@ public class ShipmentService {
 
             repository.save(shipment);
 
-            //eventPublisher.publish(toEvent(shipment, "STATUS_UPDATED"));
-
         }
     }
     private boolean isReadyForNextStage(Shipment shipment) {
@@ -126,32 +117,50 @@ public class ShipmentService {
         long minutesElapsed =
                 Duration.between(lastUpdated, LocalDateTime.now()).toMinutes();
 
-        return switch (shipment.getStatus()) {
-            case CREATED -> minutesElapsed >= 1;
-            case PICKED_UP -> minutesElapsed >= 2;
-            case IN_TRANSIT -> minutesElapsed >= 5;
-            case OUT_FOR_DELIVERY -> minutesElapsed >= 2;
-            default -> false;
-        };
+        boolean result;
+
+        switch (shipment.getStatus()) {
+            case CREATED:
+                result = minutesElapsed >= 1;
+                break;
+            case PICKED_UP:
+                result = minutesElapsed >= 2;
+                break;
+            case IN_TRANSIT:
+                result = minutesElapsed >= 5;
+                break;
+            case OUT_FOR_DELIVERY:
+                result = minutesElapsed >= 2;
+                break;
+            default:
+                result = false;
+                break;
+        }
+
+        return result;
     }
     private ShipmentStatus getNextStatus(ShipmentStatus current) {
-        return switch (current) {
-            case CREATED -> ShipmentStatus.PICKED_UP;
-            case PICKED_UP -> ShipmentStatus.IN_TRANSIT;
-            case IN_TRANSIT -> ShipmentStatus.OUT_FOR_DELIVERY;
-            case OUT_FOR_DELIVERY -> ShipmentStatus.DELIVERED;
-            default -> throw new IllegalStateException("Shipment already delivered");
-        };
+        ShipmentStatus nextStatus;
+
+        switch (current) {
+            case CREATED:
+                nextStatus = ShipmentStatus.PICKED_UP;
+                break;
+            case PICKED_UP:
+                nextStatus = ShipmentStatus.IN_TRANSIT;
+                break;
+            case IN_TRANSIT:
+                nextStatus = ShipmentStatus.OUT_FOR_DELIVERY;
+                break;
+            case OUT_FOR_DELIVERY:
+                nextStatus = ShipmentStatus.DELIVERED;
+                break;
+            default:
+                throw new IllegalStateException("Shipment already delivered");
+        }
+
+        return nextStatus;
     }
-//    private ShipmentEvent toEvent(Shipment shipment, String eventType) {
-//        ShipmentEvent event = new ShipmentEvent();
-//        event.setOrderId(shipment.getOrderId());
-//        event.setShipmentId(shipment.getShipmentId());
-//        event.setTrackingNumber(shipment.getTrackingNumber());
-//        event.setStatus(shipment.getStatus());
-//        event.setEventType(eventType);
-//        event.setEventTime(LocalDateTime.now());
-//        return event;
-//    }
+
 }
 
