@@ -14,6 +14,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
+import java.util.Arrays;
+
 @WebMvcTest(InventoryController.class)
 public class InventoryControllerTest {
 
@@ -58,6 +60,26 @@ public class InventoryControllerTest {
                 .header("X-User-Role", "ROLE_USER")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(item)))
+                .andExpect(MockMvcResultMatchers.status().isForbidden());
+    }
+
+    // --- NEW TESTS ADDED FOR GET ALL INVENTORY ---
+
+    @Test
+    void getAllInventory_WhenRoleIsAdmin_ShouldReturnOkAndList() throws Exception {
+        InventoryItem item = new InventoryItem("P101", 10, "SUP_001", 5, 2);
+        Mockito.when(inventoryService.getAllInventory()).thenReturn(Arrays.asList(item));
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/inventory")
+                .header("X-User-Role", "ROLE_ADMIN"))
+                .andExpect(MockMvcResultMatchers.status().isOk())
+                .andExpect(MockMvcResultMatchers.jsonPath("$[0].productId").value("P101"));
+    }
+
+    @Test
+    void getAllInventory_WhenRoleIsUser_ShouldReturnForbidden() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/inventory")
+                .header("X-User-Role", "ROLE_USER"))
                 .andExpect(MockMvcResultMatchers.status().isForbidden());
     }
 }

@@ -6,6 +6,9 @@ import com.shopsphere.inventory.model.InventoryItem;
 import com.shopsphere.inventory.repository.InventoryRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class InventoryService {
 
     private final InventoryRepository inventoryRepository;
+
+    public List<InventoryItem> getAllInventory() {
+        log.info("Fetching all inventory items from the database");
+        return inventoryRepository.findAll();
+    }
 
     public boolean checkStock(String productId, int quantity) {
         InventoryItem item = inventoryRepository.findById(productId)

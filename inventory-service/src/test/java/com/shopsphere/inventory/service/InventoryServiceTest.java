@@ -11,6 +11,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -24,7 +26,7 @@ public class InventoryServiceTest {
     private InventoryRepository inventoryRepository;
 
     @InjectMocks
-    private InventoryService inventoryService;
+    private InventoryService inventoryService; // Assuming this points to the Impl class in your setup
 
     private InventoryItem mockItem;
 
@@ -93,5 +95,19 @@ public class InventoryServiceTest {
         inventoryService.addInventory(newItem);
 
         verify(inventoryRepository, times(1)).save(newItem);
+    }
+
+    // --- NEW TEST ADDED FOR GET ALL INVENTORY ---
+    @Test
+    void getAllInventory_ShouldReturnListOfItems() {
+        List<InventoryItem> expectedList = Arrays.asList(mockItem);
+        when(inventoryRepository.findAll()).thenReturn(expectedList);
+
+        List<InventoryItem> actualList = inventoryService.getAllInventory();
+
+        assertNotNull(actualList);
+        assertEquals(1, actualList.size());
+        assertEquals("P101", actualList.get(0).getProductId());
+        verify(inventoryRepository, times(1)).findAll();
     }
 }

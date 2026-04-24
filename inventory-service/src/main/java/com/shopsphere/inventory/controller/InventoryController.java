@@ -1,10 +1,14 @@
 package com.shopsphere.inventory.controller;
 
 import com.shopsphere.inventory.dto.StockRequest;
+import com.shopsphere.inventory.model.InventoryItem;
 import com.shopsphere.inventory.service.InventoryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -46,5 +50,17 @@ public class InventoryController {
         inventoryService.deductStock(request.getProductId(), request.getQuantity());
         return ResponseEntity
                 .ok("Successfully deducted " + request.getQuantity() + " items for product: " + request.getProductId());
+    }
+
+    @GetMapping
+    public ResponseEntity<List<InventoryItem>> getAllInventory(@RequestHeader("X-User-Role") String role) {
+        log.info("Received GET request to fetch all inventory from Role: {}", role);
+        if (!"ROLE_ADMIN".equals(role) && !"ROLE_SELLER".equals(role)) {
+            log.warn("Unauthorized access attempt to inventory by role: {}", role);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        List<InventoryItem> items = inventoryService.getAllInventory();
+        return ResponseEntity.ok(items);
     }
 }
